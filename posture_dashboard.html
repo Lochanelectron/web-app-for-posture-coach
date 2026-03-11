@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<title>Edge AI Posture Coach</title>
+
+<style>
+
+body{
+font-family: Arial;
+text-align:center;
+margin-top:40px;
+background:#f4f6f8;
+}
+
+h1{
+font-size:40px;
+}
+
+#posture{
+font-size:34px;
+margin:20px;
+font-weight:bold;
+}
+
+.bar{
+width:300px;
+margin:10px auto;
+text-align:left;
+}
+
+.bar span{
+display:block;
+}
+
+.progress{
+height:20px;
+background:#ddd;
+border-radius:10px;
+}
+
+.fill{
+height:100%;
+background:#4CAF50;
+border-radius:10px;
+width:0%;
+}
+
+button{
+font-size:18px;
+padding:10px 20px;
+margin:20px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>Edge AI Posture Coach</h1>
+
+<button onclick="connectBLE()">Connect Device</button>
+
+<div id="posture">POSTURE: --</div>
+
+<div class="bar">
+<span>Good Posture</span>
+<div class="progress"><div id="good" class="fill"></div></div>
+</div>
+
+<div class="bar">
+<span>Slouching</span>
+<div class="progress"><div id="slouch" class="fill"></div></div>
+</div>
+
+<div class="bar">
+<span>Walking</span>
+<div class="progress"><div id="walk" class="fill"></div></div>
+</div>
+
+<div class="bar">
+<span>Bending</span>
+<div class="progress"><div id="bend" class="fill"></div></div>
+</div>
+
+<div class="bar">
+<span>Laying</span>
+<div class="progress"><div id="lay" class="fill"></div></div>
+</div>
+
+<script>
+
+let characteristic;
+
+async function connectBLE(){
+
+const device = await navigator.bluetooth.requestDevice({
+filters:[{name:"PostureCoach"}],
+optionalServices:["12345678-1234-1234-1234-123456789abc"]
+});
+
+const server = await device.gatt.connect();
+
+const service = await server.getPrimaryService(
+"12345678-1234-1234-1234-123456789abc"
+);
+
+characteristic = await service.getCharacteristic(
+"abcd1234-5678-1234-5678-abcdef123456"
+);
+
+characteristic.startNotifications();
+
+characteristic.addEventListener(
+"characteristicvaluechanged",
+handleData
+);
+
+}
+
+function handleData(event){
+
+let value = new TextDecoder().decode(event.target.value);
+
+console.log(value);
+
+/*
+Expected BLE message format:
+
+GP:0.85 SL:0.10 WK:0.03 BN:0.01 LY:0.01
+*/
+
+let gp = getValue(value,"GP");
+let sl = getValue(value,"SL");
+let wk = getValue(value,"WK");
+let bn = getValue(value,"BN");
+let ly = getValue(value,"LY");
+
+updateBar("good",gp);
+updateBar("slouch",sl);
+updateBar("walk",wk);
+updateBar("bend",bn);
+updateBar("lay",ly);
+
+let max = Math.max(gp,sl,wk,bn,ly);
+
+let posture="Unknown";
+
+if(max==gp) posture="Good Posture";
+if(max==sl) posture="Slouching";
+if(max==wk) posture="Walking";
+if(max==bn) posture="Bending";
+if(max==ly) posture="Laying";
+
+document.getElementById("posture").innerHTML="POSTURE: "+posture;
+
+}
+
+function getValue(text,label){
+
+let match = text.match(label+":(\\d+\\.\\d+)");
+
+if(match) return parseFloat(match[1]);
+
+return 0;
+
+}
+
+function updateBar(id,value){
+
+document.getElementById(id).style.width=(value*100)+"%";
+
+}
+
+</script>
+
+</body>
+
+</html>
